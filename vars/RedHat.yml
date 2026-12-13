@@ -1,0 +1,12 @@
+---
+nginx_reverse_proxy_packages:
+  - nginx
+  - iproute
+  - python3-cryptography
+nginx_reverse_proxy_conf_dir: /etc/nginx/conf.d
+# EL/Fedora ship their default server inside nginx.conf; it only answers names
+# no site claims, so it is left alone.
+nginx_reverse_proxy_default_site_paths: []
+nginx_reverse_proxy_selinux_packages:
+  - python3-libselinux
+  - python3-policycoreutils

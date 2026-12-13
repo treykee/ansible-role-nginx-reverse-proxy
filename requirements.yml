@@ -1,0 +1,13 @@
+---
+# Upper bounds keep the role usable on ansible-core 2.16, which is what Ubuntu
+# 24.04 and Debian 13 install from their own repositories.
+collections:
+  - name: ansible.posix
+    version: ">=1.5.0,<3.0.0"
+  - name: community.crypto
+    version: ">=2.18.0,<3.0.0"
+  - name: community.general
+    version: ">=9.0.0,<12.0.0"
+  # Molecule creates its test instances with containers.podman
+  - name: containers.podman
+    version: ">=1.10.0"

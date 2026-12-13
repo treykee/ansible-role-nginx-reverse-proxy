@@ -1,0 +1,5 @@
+---
+# Every file this role writes into the nginx include directory starts with
+# this, so files for sites removed from 'nginx_reverse_proxy_sites' can be
+# found and deleted without touching anything else in that directory.
+nginx_reverse_proxy_file_prefix: reverse-proxy-

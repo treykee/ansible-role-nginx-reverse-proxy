@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+# Shared by every site from treykee.nginx_reverse_proxy. Only http-level
+# directives nginx allows once and that distributions do not already set.
+
+# Websockets: send "Connection: upgrade" only when the client asked to upgrade,
+# so ordinary requests keep their keepalive behaviour.
+map $http_upgrade $reverse_proxy_connection_upgrade {
+    default upgrade;
+    ''      close;
+}

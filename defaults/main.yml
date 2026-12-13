@@ -1,0 +1,100 @@
+---
+# defaults file for nginx_reverse_proxy
+
+# --------------------------------------------------------------------------
+# Sites
+# --------------------------------------------------------------------------
+
+# One entry per proxied site. 'name', 'server_names', 'upstream',
+# 'certificate' and 'certificate_key' are required; every other key falls back
+# to the role-wide default named in the comment.
+#
+# nginx_reverse_proxy_sites:
+#   - name: console                          # file name; letters, digits, . _ -
+#     server_names:
+#       - console.example.com
+#     upstream: https://127.0.0.1:11443      # http:// or https://
+#     upstream_tls_verify: false             # ..._upstream_tls_verify
+#     certificate: /etc/ssl/acme/console/fullchain.pem
+#     certificate_key: /etc/ssl/acme/console/privkey.pem
+#     https_port: 443                        # ..._https_port
+#     http_port: 80                          # ..._http_port; null disables :80
+#     websockets: true                       # ..._websockets
+#     client_max_body_size: 100m             # ..._client_max_body_size
+#     proxy_read_timeout: 1h                 # ..._proxy_read_timeout
+#     hsts_max_age: 0                        # ..._hsts_max_age; 0 disables
+#     acme_webroot: /var/www/acme-challenge  # ..._acme_webroot; '' disables
+#     proxy_set_headers: {}                  # extra 'proxy_set_header's
+#     extra_config: ""                       # raw directives for the server block
+nginx_reverse_proxy_sites: []
+
+nginx_reverse_proxy_https_port: 443
+nginx_reverse_proxy_http_port: 80
+nginx_reverse_proxy_websockets: true
+nginx_reverse_proxy_client_max_body_size: 100m
+nginx_reverse_proxy_proxy_read_timeout: 1h
+
+# Backends on https:// usually present a self-signed certificate on loopback,
+# so verification is off by default. Turn it on for anything not on this host.
+nginx_reverse_proxy_upstream_tls_verify: false
+nginx_reverse_proxy_upstream_tls_trusted_certificate: ""
+
+# Strict-Transport-Security max-age in seconds. Off by default: once a browser
+# has seen it, the name cannot fall back to plain HTTP until it expires.
+nginx_reverse_proxy_hsts_max_age: 0
+
+# Port 80 answers ACME HTTP-01 challenges from this directory and redirects
+# everything else to HTTPS. Matches treykee.acme_certificate's default webroot.
+nginx_reverse_proxy_acme_webroot: /var/www/acme-challenge
+
+# --------------------------------------------------------------------------
+# TLS (Mozilla "intermediate" profile)
+# --------------------------------------------------------------------------
+
+nginx_reverse_proxy_ssl_protocols:
+  - TLSv1.2
+  - TLSv1.3
+# TLS 1.2 cipher suites, in order. TLS 1.3 suites are not configurable here.
+nginx_reverse_proxy_ssl_ciphers:
+  - ECDHE-ECDSA-AES128-GCM-SHA256
+  - ECDHE-RSA-AES128-GCM-SHA256
+  - ECDHE-ECDSA-AES256-GCM-SHA384
+  - ECDHE-RSA-AES256-GCM-SHA384
+  - ECDHE-ECDSA-CHACHA20-POLY1305
+  - ECDHE-RSA-CHACHA20-POLY1305
+  - DHE-RSA-AES128-GCM-SHA256
+  - DHE-RSA-AES256-GCM-SHA384
+  - DHE-RSA-CHACHA20-POLY1305
+nginx_reverse_proxy_ssl_session_timeout: 1d
+
+# When a site's certificate does not exist yet, write a self-signed one valid
+# for one day so nginx can start - and so serve HTTP-01 challenges for the real
+# one. The short life makes an ACME client treat it as due for renewal at once.
+nginx_reverse_proxy_placeholder_certificates: true
+
+# --------------------------------------------------------------------------
+# Host integration
+# --------------------------------------------------------------------------
+
+nginx_reverse_proxy_install_prerequisites: true
+nginx_reverse_proxy_service_enabled: true
+nginx_reverse_proxy_service_state: started
+
+# Remove the distribution's default site, which otherwise claims port 80.
+nginx_reverse_proxy_remove_default_site: true
+
+# Refuse to proceed when another program already listens on a port a site
+# needs, naming the program - rather than letting nginx fail to bind.
+nginx_reverse_proxy_check_port_conflicts: true
+
+nginx_reverse_proxy_manage_firewall: true
+nginx_reverse_proxy_firewalld_zone: public
+
+# Allow nginx to open connections to upstreams (httpd_can_network_connect).
+nginx_reverse_proxy_manage_selinux: true
+
+nginx_reverse_proxy_server_tokens: false
+
+# Listen on IPv6 as well. null (the default) decides from the host's addresses,
+# because 'listen [::]' fails outright where IPv6 is disabled.
+nginx_reverse_proxy_ipv6: null

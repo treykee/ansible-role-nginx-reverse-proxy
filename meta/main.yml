@@ -1,0 +1,45 @@
+---
+galaxy_info:
+  role_name: nginx_reverse_proxy
+  namespace: treykee
+  author: "Trey Keenon"
+  description: >-
+    nginx TLS reverse proxy for any HTTP(S) backend: one server block per site,
+    websockets, HTTP to HTTPS redirect, ACME HTTP-01 webroot, port-conflict
+    preflight, firewall and SELinux handling.
+  company: ""
+
+  license: MIT
+
+  min_ansible_version: "2.16"
+
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+        - "10"
+    - name: Fedora
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+    - name: Alpine
+      versions:
+        - all
+
+  galaxy_tags:
+    - nginx
+    - proxy
+    - reverseproxy
+    - tls
+    - ssl
+    - websocket
+
+dependencies: []

@@ -1,0 +1,37 @@
+---
+# Fail early, naming the culprit, when something other than nginx already
+# listens on a port a site needs. Without this nginx fails to bind with a
+# generic "Address already in use" that does not say who holds it.
+- name: List listening TCP sockets
+  ansible.builtin.command:
+    argv: [ss, --no-header, --tcp, --listening, --numeric, --processes]
+  register: _nrp_listeners
+  changed_when: false
+  check_mode: false
+
+- name: Find listeners on the site ports that are not nginx
+  ansible.builtin.set_fact:
+    _nrp_conflicts: >-
+      {%- set found = [] -%}
+      {%- for line in _nrp_listeners.stdout_lines -%}
+      {%-   set fields = line.split() -%}
+      {%-   if fields | length >= 4 -%}
+      {%-     set port = fields[3].rsplit(':', 1) | last -%}
+      {%-     set program = (line | regex_search('"[^"]+"') | default('"unknown"', true)).strip('"') -%}
+      {%-     if port | int in _nrp_ports and program != 'nginx' -%}
+      {%-       set _ = found.append(port ~ ' (' ~ program ~ ')') -%}
+      {%-     endif -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ found | unique }}
+
+- name: Assert the site ports are free for nginx
+  ansible.builtin.assert:
+    that:
+      - _nrp_conflicts | length == 0
+    fail_msg: >-
+      Another program already listens on {{ _nrp_conflicts | join(', ') }}, which a site
+      in 'nginx_reverse_proxy_sites' needs. Stop or reconfigure it, or move the site with
+      'https_port' / 'http_port'. Set 'nginx_reverse_proxy_check_port_conflicts: false'
+      to skip this check.
+    quiet: true

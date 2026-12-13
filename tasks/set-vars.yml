@@ -1,0 +1,32 @@
+---
+- name: Reset the effective site list
+  ansible.builtin.set_fact:
+    _nrp_sites: []
+
+- name: Merge each site over the role-wide defaults
+  vars:
+    _nrp_site_defaults:
+      https_port: "{{ nginx_reverse_proxy_https_port }}"
+      http_port: "{{ nginx_reverse_proxy_http_port }}"
+      websockets: "{{ nginx_reverse_proxy_websockets }}"
+      client_max_body_size: "{{ nginx_reverse_proxy_client_max_body_size }}"
+      proxy_read_timeout: "{{ nginx_reverse_proxy_proxy_read_timeout }}"
+      upstream_tls_verify: "{{ nginx_reverse_proxy_upstream_tls_verify }}"
+      upstream_tls_trusted_certificate: "{{ nginx_reverse_proxy_upstream_tls_trusted_certificate }}"
+      hsts_max_age: "{{ nginx_reverse_proxy_hsts_max_age }}"
+      acme_webroot: "{{ nginx_reverse_proxy_acme_webroot }}"
+      proxy_set_headers: {}
+      extra_config: ""
+  ansible.builtin.set_fact:
+    _nrp_sites: "{{ _nrp_sites + [_nrp_site_defaults | combine(site)] }}"
+  loop: "{{ nginx_reverse_proxy_sites }}"
+  loop_control:
+    loop_var: site
+    label: "{{ site.name }}"
+
+- name: Collect the ports the sites listen on
+  ansible.builtin.set_fact:
+    _nrp_ports: >-
+      {{ ((_nrp_sites | map(attribute='https_port') | list)
+          + (_nrp_sites | map(attribute='http_port') | reject('none') | list))
+         | map('int') | unique | sort }}
