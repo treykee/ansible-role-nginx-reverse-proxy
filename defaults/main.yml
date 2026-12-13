@@ -95,6 +95,7 @@ nginx_reverse_proxy_manage_selinux: true
 
 nginx_reverse_proxy_server_tokens: false
 
-# Listen on IPv6 as well. null (the default) decides from the host's addresses,
-# because 'listen [::]' fails outright where IPv6 is disabled.
+# Listen on IPv6 as well. null (the default) follows the kernel setting
+# (net.ipv6.conf.all.disable_ipv6), because 'listen [::]' fails outright where
+# IPv6 is disabled.
 nginx_reverse_proxy_ipv6: null

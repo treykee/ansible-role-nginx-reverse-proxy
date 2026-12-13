@@ -17,8 +17,11 @@ written to front any HTTP(S) service.
   cleanly. Only a `map` (uniquely named) lives at `http` level.
 - **`http2 on` vs `listen … http2`** chosen from `nginx -v`: the directive
   arrived in 1.25.1 and older releases reject it.
-- **IPv6 listeners only where IPv6 exists.** `listen [::]` fails hard on hosts
-  with IPv6 disabled, which is common on small appliances.
+- **IPv6 listeners only where the kernel has IPv6 enabled.** `listen [::]`
+  fails hard on hosts with IPv6 disabled, common on small appliances. The
+  check reads `net.ipv6.conf.all.disable_ipv6` rather than looking for an
+  address, which can appear seconds after boot and made the config flip
+  between runs.
 - **Port-conflict preflight.** `ss -tlnp` names whoever holds a needed port.
   Motivating case: UniFi OS Server can bind 443 for its own HTTPS redirect.
 - **Placeholder certificates valid for one day.** nginx refuses to start

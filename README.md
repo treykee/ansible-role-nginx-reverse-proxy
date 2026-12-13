@@ -77,7 +77,7 @@ nginx_reverse_proxy_remove_default_site: true
 nginx_reverse_proxy_manage_firewall: true
 nginx_reverse_proxy_firewalld_zone: public
 nginx_reverse_proxy_manage_selinux: true
-nginx_reverse_proxy_ipv6: null                    # null: decide from host addresses
+nginx_reverse_proxy_ipv6: null                    # null: follow the kernel's IPv6 setting
 nginx_reverse_proxy_server_tokens: false
 ```
 
@@ -85,8 +85,8 @@ nginx_reverse_proxy_server_tokens: false
 
 - `http2 on;` is used on nginx 1.25.1 and later, `listen … http2` before that
   (Ubuntu 24.04, EL 9 and Debian 12 ship older nginx).
-- `listen [::]` is only written when the host has an IPv6 address, because
-  nginx refuses to start where IPv6 is disabled.
+- `listen [::]` is only written when IPv6 is enabled in the kernel, because
+  nginx refuses to start where it is disabled.
 - Distributions differ in where `server` blocks go; the role uses
   `/etc/nginx/conf.d` (Debian family, EL, Fedora) or `/etc/nginx/http.d`
   (Alpine).

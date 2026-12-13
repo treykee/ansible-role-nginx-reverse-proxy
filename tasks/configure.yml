@@ -29,6 +29,15 @@
   changed_when: false
   check_mode: false
 
+# 'listen [::]' needs IPv6 enabled in the kernel, not an address: a host can
+# get its IPv6 address moments after boot, and deciding from addresses made the
+# configuration flip between runs.
+- name: Check whether IPv6 is enabled in the kernel
+  ansible.builtin.slurp:
+    src: /proc/sys/net/ipv6/conf/all/disable_ipv6
+  register: _nrp_disable_ipv6
+  failed_when: false
+
 - name: Set nginx feature facts
   ansible.builtin.set_fact:
     _nrp_http2_directive: >-
@@ -36,7 +45,7 @@
          is version('1.25.1', '>=') }}
     _nrp_ipv6: >-
       {{ nginx_reverse_proxy_ipv6 | bool if nginx_reverse_proxy_ipv6 is not none
-         else (ansible_all_ipv6_addresses | default([]) | length > 0) }}
+         else ((_nrp_disable_ipv6.content | default('') | b64decode | trim) == '0') }}
 
 - name: Template the shared proxy settings
   ansible.builtin.template:
