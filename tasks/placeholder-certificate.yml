@@ -2,12 +2,12 @@
 # Included per site. Writes a self-signed certificate - valid for one day -
 # only when the site's certificate file does not exist yet, so nginx can start
 # before the real certificate is issued. An existing key is never replaced.
-- name: "Check for the certificate of '{{ site.name }}'"
+- name: "Check for the certificate of {{ site.name }}"
   ansible.builtin.stat:
     path: "{{ site.certificate }}"
   register: _nrp_cert
 
-- name: "Write a placeholder certificate for '{{ site.name }}'"
+- name: "Write a placeholder certificate for {{ site.name }}"
   when: not _nrp_cert.stat.exists
   block:
     - name: Create the certificate directories
