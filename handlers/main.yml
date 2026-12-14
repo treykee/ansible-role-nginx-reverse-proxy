@@ -1,0 +1,8 @@
+---
+- name: Reload nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  # Nothing to reload before the service has been started for the first time;
+  # the 'Manage the nginx service' task starts it with the new configuration.
+  when: nginx_reverse_proxy_service_state != 'stopped'

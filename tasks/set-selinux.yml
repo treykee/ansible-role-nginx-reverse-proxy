@@ -1,0 +1,14 @@
+---
+- name: Install the SELinux Python bindings
+  ansible.builtin.package:
+    name: "{{ nginx_reverse_proxy_selinux_packages }}"
+    state: present
+  when: nginx_reverse_proxy_selinux_packages | length > 0
+
+# Without this the targeted policy denies nginx's connections to upstreams
+# ("connect() ... failed (13: Permission denied)").
+- name: Allow nginx to connect to upstream services
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true

@@ -1,0 +1,22 @@
+---
+# One site in front of the test backend. Its certificate does not exist, so the
+# role's placeholder certificate is what lets nginx start - exercising the same
+# path a fresh host takes before ACME has issued anything.
+- name: Converge
+  hosts: molecule
+  gather_facts: true
+
+  vars:
+    nginx_reverse_proxy_sites:
+      - name: demo
+        server_names:
+          - proxy.example.test
+        upstream: http://127.0.0.1:8081
+        certificate: /etc/ssl/acme/demo/fullchain.pem
+        certificate_key: /etc/ssl/acme/demo/privkey.pem
+        hsts_max_age: 300
+        proxy_set_headers:
+          X-Molecule: "on"
+
+  roles:
+    - treykee.nginx_reverse_proxy

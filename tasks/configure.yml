@@ -1,0 +1,99 @@
+---
+- name: Remove the distribution's default site
+  when: nginx_reverse_proxy_remove_default_site | bool
+  ansible.builtin.file:
+    path: "{{ path }}"
+    state: absent
+  loop: "{{ nginx_reverse_proxy_default_site_paths }}"
+  loop_control:
+    loop_var: path
+  notify: Reload nginx
+
+- name: Create the ACME HTTP-01 webroots
+  ansible.builtin.file:
+    path: "{{ path }}/.well-known/acme-challenge"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ _nrp_sites | map(attribute='acme_webroot') | select | unique | list }}"
+  loop_control:
+    loop_var: path
+
+# 'http2 on;' replaced 'listen ... http2' in nginx 1.25.1; older releases
+# (Ubuntu 24.04, EL 9, Debian 12) reject the new directive.
+- name: Get the installed nginx version
+  ansible.builtin.command:
+    argv: [nginx, -v]
+  register: _nrp_nginx_version
+  changed_when: false
+  check_mode: false
+
+# 'listen [::]' needs IPv6 enabled in the kernel, not an address: a host can
+# get its IPv6 address moments after boot, and deciding from addresses made the
+# configuration flip between runs.
+- name: Check whether IPv6 is enabled in the kernel
+  ansible.builtin.slurp:
+    src: /proc/sys/net/ipv6/conf/all/disable_ipv6
+  register: _nrp_disable_ipv6
+  failed_when: false
+
+- name: Set nginx feature facts
+  ansible.builtin.set_fact:
+    _nrp_http2_directive: >-
+      {{ (_nrp_nginx_version.stderr | regex_search('[0-9]+[.][0-9]+[.][0-9]+') | default('0.0.0', true))
+         is version('1.25.1', '>=') }}
+    _nrp_ipv6: >-
+      {{ nginx_reverse_proxy_ipv6 | bool if nginx_reverse_proxy_ipv6 is not none
+         else ((_nrp_disable_ipv6.content | default('') | b64decode | trim) == '0') }}
+
+- name: Template the shared proxy settings
+  ansible.builtin.template:
+    src: common.conf.j2
+    dest: "{{ nginx_reverse_proxy_conf_dir }}/{{ nginx_reverse_proxy_file_prefix }}common.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Template one server configuration per site
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "{{ nginx_reverse_proxy_conf_dir }}/{{ nginx_reverse_proxy_file_prefix }}site-{{ site.name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ _nrp_sites }}"
+  loop_control:
+    loop_var: site
+    label: "{{ site.name }}"
+  notify: Reload nginx
+
+- name: Find site configurations this role wrote earlier
+  ansible.builtin.find:
+    paths: "{{ nginx_reverse_proxy_conf_dir }}"
+    patterns: "{{ nginx_reverse_proxy_file_prefix }}site-*.conf"
+  register: _nrp_existing
+
+- name: Remove configurations for sites no longer listed
+  vars:
+    _wanted: >-
+      {{ _nrp_sites | map(attribute='name')
+         | map('regex_replace', '^', nginx_reverse_proxy_conf_dir ~ '/' ~ nginx_reverse_proxy_file_prefix ~ 'site-')
+         | map('regex_replace', '$', '.conf') | list }}
+  ansible.builtin.file:
+    path: "{{ stale.path }}"
+    state: absent
+  loop: "{{ _nrp_existing.files | rejectattr('path', 'in', _wanted) | list }}"
+  loop_control:
+    loop_var: stale
+    label: "{{ stale.path | basename }}"
+  notify: Reload nginx
+
+# Catch a bad configuration here, while the running nginx still has the old
+# one, rather than in the reload handler.
+- name: Test the nginx configuration
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+  check_mode: false

@@ -1,0 +1,58 @@
+---
+- name: Include OS specific variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_os_family }}.yml"
+    - paths:
+        - vars
+      skip: true
+
+- name: Validate the role inputs
+  ansible.builtin.include_tasks: "assert-inputs.yml"
+
+- name: Apply defaults to each site
+  ansible.builtin.include_tasks: "set-vars.yml"
+
+- name: Install prerequisites
+  when: nginx_reverse_proxy_install_prerequisites | bool
+  ansible.builtin.include_tasks: "install-prerequisites.yml"
+
+- name: Check that no other program holds the ports the sites need
+  when:
+    - nginx_reverse_proxy_check_port_conflicts | bool
+    - _nrp_ports | length > 0
+  ansible.builtin.include_tasks: "check-ports.yml"
+
+- name: Write placeholder certificates for sites whose certificate is missing
+  when: nginx_reverse_proxy_placeholder_certificates | bool
+  ansible.builtin.include_tasks: "placeholder-certificate.yml"
+  loop: "{{ _nrp_sites }}"
+  loop_control:
+    loop_var: site
+    label: "{{ site.name }}"
+
+- name: Configure nginx
+  ansible.builtin.include_tasks: "configure.yml"
+
+- name: Allow nginx to reach upstreams under SELinux
+  when:
+    - nginx_reverse_proxy_manage_selinux | bool
+    - ansible_selinux is defined
+    - (ansible_selinux.status | default('disabled')) == 'enabled'
+  ansible.builtin.include_tasks: "set-selinux.yml"
+
+- name: Open the site ports in the firewall
+  when:
+    - nginx_reverse_proxy_manage_firewall | bool
+    - _nrp_ports | length > 0
+  ansible.builtin.include_tasks: "set-firewall.yml"
+
+- name: Manage the nginx service
+  ansible.builtin.service:
+    name: nginx
+    enabled: "{{ nginx_reverse_proxy_service_enabled }}"
+    state: "{{ nginx_reverse_proxy_service_state }}"
+
+- name: Apply pending configuration reloads
+  ansible.builtin.meta: flush_handlers

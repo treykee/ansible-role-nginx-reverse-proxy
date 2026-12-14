@@ -1,0 +1,9 @@
+---
+nginx_reverse_proxy_packages:
+  - nginx
+  - iproute2
+  - py3-cryptography
+nginx_reverse_proxy_conf_dir: /etc/nginx/http.d
+nginx_reverse_proxy_default_site_paths:
+  - /etc/nginx/http.d/default.conf
+nginx_reverse_proxy_selinux_packages: []

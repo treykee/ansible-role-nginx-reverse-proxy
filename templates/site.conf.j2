@@ -1,0 +1,96 @@
+# {{ ansible_managed }}
+# Site '{{ site.name }}': {{ site.server_names | join(' ') }} -> {{ site.upstream }}
+{% set https_port = site.https_port | int %}
+{% set https_suffix = '' if https_port == 443 else ':' ~ https_port %}
+{% set upstream_is_tls = site.upstream is match('^https://') %}
+{% if site.http_port is not none %}
+
+server {
+    listen {{ site.http_port | int }};
+{% if _nrp_ipv6 | bool %}
+    listen [::]:{{ site.http_port | int }};
+{% endif %}
+    server_name {{ site.server_names | join(' ') }};
+    server_tokens {{ 'on' if nginx_reverse_proxy_server_tokens | bool else 'off' }};
+{% if site.acme_webroot %}
+
+    # ACME HTTP-01 challenges are answered here, over plain HTTP.
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ site.acme_webroot }};
+        default_type text/plain;
+        try_files $uri =404;
+    }
+{% endif %}
+
+    location / {
+        return 301 https://$host{{ https_suffix }}$request_uri;
+    }
+}
+{% endif %}
+
+server {
+{% if _nrp_http2_directive | bool %}
+    listen {{ https_port }} ssl;
+{% if _nrp_ipv6 | bool %}
+    listen [::]:{{ https_port }} ssl;
+{% endif %}
+    http2 on;
+{% else %}
+    listen {{ https_port }} ssl http2;
+{% if _nrp_ipv6 | bool %}
+    listen [::]:{{ https_port }} ssl http2;
+{% endif %}
+{% endif %}
+    server_name {{ site.server_names | join(' ') }};
+    server_tokens {{ 'on' if nginx_reverse_proxy_server_tokens | bool else 'off' }};
+
+    ssl_certificate {{ site.certificate }};
+    ssl_certificate_key {{ site.certificate_key }};
+    ssl_protocols {{ nginx_reverse_proxy_ssl_protocols | join(' ') }};
+    ssl_ciphers {{ nginx_reverse_proxy_ssl_ciphers | join(':') }};
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout {{ nginx_reverse_proxy_ssl_session_timeout }};
+    ssl_session_cache shared:reverse_proxy_tls:10m;
+    ssl_session_tickets off;
+{% if site.hsts_max_age | int > 0 %}
+    add_header Strict-Transport-Security "max-age={{ site.hsts_max_age | int }}" always;
+{% endif %}
+
+    client_max_body_size {{ site.client_max_body_size }};
+
+    location / {
+        proxy_pass {{ site.upstream }};
+        proxy_http_version 1.1;
+{% if site.websockets | bool %}
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $reverse_proxy_connection_upgrade;
+{% endif %}
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+{% for header, value in site.proxy_set_headers.items() %}
+        proxy_set_header {{ header }} {{ value }};
+{% endfor %}
+        proxy_buffering off;
+        proxy_read_timeout {{ site.proxy_read_timeout }};
+        proxy_send_timeout {{ site.proxy_read_timeout }};
+{% if upstream_is_tls %}
+{% if site.upstream_tls_verify | bool %}
+        proxy_ssl_verify on;
+        proxy_ssl_server_name on;
+{% if site.upstream_tls_trusted_certificate %}
+        proxy_ssl_trusted_certificate {{ site.upstream_tls_trusted_certificate }};
+{% endif %}
+{% else %}
+        proxy_ssl_verify off;
+{% endif %}
+{% endif %}
+    }
+{% if site.extra_config %}
+
+{{ site.extra_config | indent(4, true) }}
+{% endif %}
+}

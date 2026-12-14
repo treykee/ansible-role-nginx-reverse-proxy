@@ -1,0 +1,51 @@
+---
+# Included per site. Writes a self-signed certificate - valid for one day -
+# only when the site's certificate file does not exist yet, so nginx can start
+# before the real certificate is issued. An existing key is never replaced.
+- name: "Check for the certificate of {{ site.name }}"
+  ansible.builtin.stat:
+    path: "{{ site.certificate }}"
+  register: _nrp_cert
+
+- name: "Write a placeholder certificate for {{ site.name }}"
+  when: not _nrp_cert.stat.exists
+  block:
+    - name: Create the certificate directories
+      ansible.builtin.file:
+        path: "{{ path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: "{{ [site.certificate | dirname, site.certificate_key | dirname] | unique }}"
+      loop_control:
+        loop_var: path
+
+    - name: Create the private key if there is none
+      community.crypto.openssl_privatekey:
+        path: "{{ site.certificate_key }}"
+        type: ECC
+        curve: secp256r1
+        regenerate: never
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Generate a CSR for the placeholder
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ site.certificate_key }}"
+        common_name: "{{ site.server_names | first }}"
+        subject_alt_name: "{{ site.server_names | map('regex_replace', '^', 'DNS:') | list }}"
+      register: _nrp_csr
+
+    - name: Self-sign the placeholder certificate
+      community.crypto.x509_certificate:
+        path: "{{ site.certificate }}"
+        csr_content: "{{ _nrp_csr.csr }}"
+        privatekey_path: "{{ site.certificate_key }}"
+        provider: selfsigned
+        selfsigned_not_after: "+1d"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx

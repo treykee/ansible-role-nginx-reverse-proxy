@@ -1,0 +1,58 @@
+---
+- name: Verify
+  hosts: molecule
+  gather_facts: false
+
+  tasks:
+    - name: Fetch the site over HTTPS through the proxy
+      ansible.builtin.uri:
+        url: https://127.0.0.1/
+        headers:
+          Host: proxy.example.test
+        validate_certs: false
+        return_content: true
+      register: https_page
+
+    - name: Fetch the site over plain HTTP
+      ansible.builtin.uri:
+        url: http://127.0.0.1/some/path?q=1
+        headers:
+          Host: proxy.example.test
+        follow_redirects: none
+        status_code: 301
+      register: http_redirect
+
+    - name: Drop a token in the ACME webroot
+      ansible.builtin.copy:
+        dest: /var/www/acme-challenge/.well-known/acme-challenge/molecule-token
+        content: "token-value"
+        mode: "0644"
+
+    - name: Fetch the token over plain HTTP
+      ansible.builtin.uri:
+        url: http://127.0.0.1/.well-known/acme-challenge/molecule-token
+        headers:
+          Host: proxy.example.test
+        return_content: true
+      register: acme_token
+
+    - name: Read the placeholder certificate
+      community.crypto.x509_certificate_info:
+        path: /etc/ssl/acme/demo/fullchain.pem
+      register: placeholder
+
+    - name: Assert the proxy behaves
+      ansible.builtin.assert:
+        that:
+          - https_page.content | trim == 'molecule-backend'
+          - https_page.strict_transport_security == 'max-age=300'
+          - http_redirect.location == 'https://proxy.example.test/some/path?q=1'
+          - acme_token.content == 'token-value'
+          - placeholder.subject_alt_name == ['DNS:proxy.example.test']
+          - placeholder.issuer == placeholder.subject
+        quiet: true
+
+    - name: Remove the token
+      ansible.builtin.file:
+        path: /var/www/acme-challenge/.well-known/acme-challenge/molecule-token
+        state: absent
